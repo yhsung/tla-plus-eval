@@ -44,6 +44,14 @@ head = 0, tail = 2, seq[0] = 0, seq[1] = 2
 
 `c/genmc_mp_bad.c` 是工具敏感度對照：把 message-passing 的 `ready` store 改成 relaxed，GenMC 回報 `Non-atomic race`。它不是日誌緩衝區的故障版；目的是確認這套檢查能抓到 release/acquire 被破壞的情況。容器是必要的，因為本機 LLVM 23 不在 GenMC 0.20 支援的 19–22 範圍。
 
+## AArch64 硬體模型的 litmus 檢查
+
+`aarch64/` 有四個 litmus tests，分離出兩條交接邊。Producer 發布：`STLR seq` 搭配 consumer `LDAR seq` 時，危險結果 `(seq=1, payload=0)` 為 `Never 0 3`；把兩端改成普通 `STR`/`LDR` 則為 `Sometimes 1 3`。Slot 歸還：consumer `STLR seq=2` 搭配下一輪 producer `LDAR seq` 時，危險結果 `(consumer read=7, producer saw seq=2)` 為 `Never 0 3`；relaxed 對照為 `Sometimes 1 3`。
+
+`tools/herd7.Dockerfile` 建立 herdtools7 7.58 映像；`verify.sh` 在映像不存在時自動建置，並用官方 `aarch64.cat` 跑上述四個測試。litmus 刻意不用迴圈，避免 herd7 的 unrolling 警告。
+
+這是 AArch64 正式模型的檢查，不是在 Apple Silicon 上執行 `litmus7` 的實機統計。它只驗證 payload 與世代標記的兩條 release/acquire 交接，不涵蓋完整 ring、CAS 領票或 C11/Rust 編譯器映射。
+
 ## C11 與 Rust 的對應
 
 |模型|C11|Rust|

@@ -134,3 +134,5 @@ diff -u .tlc/replay.trace .tlc/rust.trace
 覆核時發現初版 GenMC harness 對兩名不同 ID 的 producer 標了 symmetric spawn，與 GenMC 要求的「完全相同參數」不符；已移除該標記並重跑。完整執行數與 blocked 數不變，結果仍為無錯誤。
 
 再次覆核發現 RC11 harness 只檢查值域與唯一性，無法排除同一 producer 兩筆倒序交付。已把原生測試的 `next[id]` 與 `ordinal == next[id]++` 搬進 GenMC consumer；正例仍為 6 個完整執行、70 個 blocked、無錯誤。倒序送出的暫時 variant 會觸發同一條 FIFO assertion，確認新檢查有效；該 variant 已刪除，不列為交付物。
+
+新增 AArch64 正式模型的 litmus 檢查。`aarch64/` 內四個測試覆蓋 producer 發布與 slot 歸還兩條 `STLR`/`LDAR` 交接；兩條正確路徑的危險結果皆為 `Never 0 3`，兩條 relaxed 對照皆為 `Sometimes 1 3`。`tools/herd7.Dockerfile` 固定 herdtools7 7.58，`verify.sh` 在映像不存在時自動建置。此檢查不包含實機 `litmus7`、完整 ring 或 CAS 領票。

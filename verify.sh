@@ -18,6 +18,11 @@ printf '%s  %s\n' "$SHA" "$JAR" | shasum -a 1 -c -
 tlc() { "$JAVA" -XX:+UseParallelGC -cp "$JAR" tlc2.TLC -workers 1 "$@"; }
 genmc() { docker run --rm -v "$PWD":/work -w /work "${GENMC_IMAGE:-genmc/genmc}" genmc "$@"; }
 command -v docker >/dev/null 2>&1 || { echo 'docker is required for GenMC' >&2; exit 1; }
+HERD_IMAGE="${HERD_IMAGE:-mpsc-herd7:7.58}"
+HERD_CAT="${HERD_CAT:-/home/opam/.opam/5.2/share/herdtools7/herd/aarch64.cat}"
+docker image inspect "$HERD_IMAGE" >/dev/null 2>&1 || \
+  docker build -t "$HERD_IMAGE" -f tools/herd7.Dockerfile tools
+herd7() { docker run --rm -v "$PWD":/work -w /work "$HERD_IMAGE" herd7 -cat "$HERD_CAT" "$@"; }
 
 echo '== TLA+ safety and liveness =='
 tlc -metadir .tlc/good -config MPSCLog.cfg MPSCLog > .tlc/good.log
@@ -42,6 +47,17 @@ if genmc -rc11 --disable-estimation -- -std=c11 -O0 c/genmc_mp_bad.c > .tlc/genm
   exit 1
 fi
 grep -qE 'Non-atomic race|Safety violation' .tlc/genmc-bad.log
+
+
+echo '== AArch64 herd7 litmus (formal model) =='
+herd7 aarch64/mpsc-publish-stlr-ldar.litmus > .tlc/herd-publish-stlr-ldar.log
+grep -q 'Observation MPSC-Publish-STLR-LDAR Never' .tlc/herd-publish-stlr-ldar.log
+herd7 aarch64/mpsc-publish-relaxed.litmus > .tlc/herd-publish-relaxed.log
+grep -q 'Observation MPSC-Publish-Relaxed Sometimes' .tlc/herd-publish-relaxed.log
+herd7 aarch64/mpsc-reuse-stlr-ldar.litmus > .tlc/herd-reuse-stlr-ldar.log
+grep -q 'Observation MPSC-Reuse-STLR-LDAR Never' .tlc/herd-reuse-stlr-ldar.log
+herd7 aarch64/mpsc-reuse-relaxed.litmus > .tlc/herd-reuse-relaxed.log
+grep -q 'Observation MPSC-Reuse-Relaxed Sometimes' .tlc/herd-reuse-relaxed.log
 
 echo '== C11 ThreadSanitizer tests =='
 cc -std=c11 -Wall -Wextra -Werror -g -O1 -fsanitize=thread -pthread \
