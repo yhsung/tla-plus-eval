@@ -36,6 +36,14 @@ head = 0, tail = 2, seq[0] = 0, seq[1] = 2
 
 模型把 load、check、CAS、兩次 payload 寫入、publish，以及 consumer 的 poll、兩次讀取、release 拆成獨立 action。load 只在 `seq[Slot(tail)] = tail` 時取票，因此滿佇列時 producer 不會陷入 load/check 的無進度重試。CAS 成功是取得槽位所有權的唯一依據。
 
+## C11 的 GenMC RC11 檢查
+
+`c/genmc_mpsc.c` 是兩名 producer、一名 consumer 的有限工作量 harness。每人寫兩筆；consumer 只從共用 ring 讀取，並在執行緒內檢查欄位互補、ID 合法且無重複。harness 直接引入 `mpsc_log.c`，跳過平台 lock-free 探測，並用 `__VERIFIER_spawn_symmetric()` 合併兩名對稱 producer。
+
+`verify.sh` 使用 `genmc/genmc` 容器，執行 `genmc -rc11 --disable-estimation -- -std=c11 -O0 c/genmc_mpsc.c`。GenMC v0.20.0（LLVM 19.1.7）結果：6 個完整執行，70 個 blocked executions，無錯誤。blocked 是 spin-loop 失敗路徑被切斷，不是未檢查的通過。
+
+`c/genmc_mp_bad.c` 是工具敏感度對照：把 message-passing 的 `ready` store 改成 relaxed，GenMC 回報 `Non-atomic race`。它不是日誌緩衝區的故障版；目的是確認這套檢查能抓到 release/acquire 被破壞的情況。容器是必要的，因為本機 LLVM 23 不在 GenMC 0.20 支援的 19–22 範圍。
+
 ## C11 與 Rust 的對應
 
 |模型|C11|Rust|

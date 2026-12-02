@@ -16,6 +16,8 @@ fi
 printf '%s  %s\n' "$SHA" "$JAR" | shasum -a 1 -c -
 
 tlc() { "$JAVA" -XX:+UseParallelGC -cp "$JAR" tlc2.TLC -workers 1 "$@"; }
+genmc() { docker run --rm -v "$PWD":/work -w /work "${GENMC_IMAGE:-genmc/genmc}" genmc "$@"; }
+command -v docker >/dev/null 2>&1 || { echo 'docker is required for GenMC' >&2; exit 1; }
 
 echo '== TLA+ safety and liveness =='
 tlc -metadir .tlc/good -config MPSCLog.cfg MPSCLog > .tlc/good.log
@@ -30,6 +32,16 @@ grep -q 'Invariant FIFO is violated' .tlc/broken.log
 
 echo '== TLA+ replay snapshots =='
 tlc -metadir .tlc/replay -config MPSCReplay.cfg MPSCReplay > .tlc/replay.log
+
+echo '== C11 GenMC RC11 (bounded) =='
+genmc -rc11 --disable-estimation -- -std=c11 -O0 c/genmc_mpsc.c > .tlc/genmc.log 2>&1
+grep -q 'Verification complete.' .tlc/genmc.log
+grep -q 'No errors were detected.' .tlc/genmc.log
+if genmc -rc11 --disable-estimation -- -std=c11 -O0 c/genmc_mp_bad.c > .tlc/genmc-bad.log 2>&1; then
+  echo 'GenMC negative control unexpectedly passed' >&2
+  exit 1
+fi
+grep -qE 'Non-atomic race|Safety violation' .tlc/genmc-bad.log
 
 echo '== C11 ThreadSanitizer tests =='
 cc -std=c11 -Wall -Wextra -Werror -g -O1 -fsanitize=thread -pthread \
