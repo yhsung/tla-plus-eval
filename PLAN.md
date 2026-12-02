@@ -129,4 +129,6 @@ diff -u .tlc/replay.trace .tlc/rust.trace
 
 `bash verify.sh` 在兩個目錄皆完整通過：TLC 正例完整搜尋 1,777 個不同狀態，故障模型抓到 FIFO 違反；C11 與 Rust 在 ThreadSanitizer 下通過，TLC/C/Rust 的九個回放快照相等。Rust 初版曾把 `head` 複製進 `Receiver`，造成跨 `split()` 遺失未讀游標；已依本計畫改為 `Receiver { head: &mut u64 }`，加入 `split_keeps_unread_record` 回歸測試（先觀察到失敗，再修復），並把驗證腳本改成不綁死測試數量。目前 Rust 共 7 項測試皆通過。
 
-新增 C11 的 RC11 檢查：`c/genmc_mpsc.c` 用兩名對稱 producer、一名 consumer，每人兩筆；GenMC v0.20.0 在 `-rc11` 下完成 6 個完整執行，70 個 blocked executions，無錯誤。`c/genmc_mp_bad.c` 的鬆散 `ready` store 對照會被回報 `Non-atomic race`，確認檢查對 release/acquire 缺失敏感。此檢查以有限工作量與 GenMC spin-loop 切斷為界限，不推廣到無界執行或 AArch64 硬體模型。
+新增 C11 的 RC11 檢查：`c/genmc_mpsc.c` 用兩名不同 ID 的 producer、一名 consumer，每人兩筆；GenMC v0.20.0 在 `-rc11` 下完成 6 個完整執行，70 個 blocked executions，無錯誤。`c/genmc_mp_bad.c` 的鬆散 `ready` store 對照會被回報 `Non-atomic race`，確認檢查對 release/acquire 缺失敏感。此檢查以有限工作量與 GenMC spin-loop 切斷為界限，不推廣到無界執行或 AArch64 硬體模型。
+
+覆核時發現初版 GenMC harness 對兩名不同 ID 的 producer 標了 symmetric spawn，與 GenMC 要求的「完全相同參數」不符；已移除該標記並重跑。完整執行數與 blocked 數不變，結果仍為無錯誤。

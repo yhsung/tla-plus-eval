@@ -38,7 +38,7 @@ head = 0, tail = 2, seq[0] = 0, seq[1] = 2
 
 ## C11 的 GenMC RC11 檢查
 
-`c/genmc_mpsc.c` 是兩名 producer、一名 consumer 的有限工作量 harness。每人寫兩筆；consumer 只從共用 ring 讀取，並在執行緒內檢查欄位互補、ID 合法且無重複。harness 直接引入 `mpsc_log.c`，跳過平台 lock-free 探測，並用 `__VERIFIER_spawn_symmetric()` 合併兩名對稱 producer。
+`c/genmc_mpsc.c` 是兩名 producer、一名 consumer 的有限工作量 harness。每人寫兩筆；consumer 只從共用 ring 讀取，並在執行緒內檢查欄位互補、ID 合法且無重複。harness 直接引入 `mpsc_log.c`，跳過平台 lock-free 探測。兩名 producer 的 ID 不同，因此不符合 GenMC symmetry reduction 的「完全相同參數」條件；harness 不使用 `__VERIFIER_spawn_symmetric()`。consumer 狀態放在執行緒區域，以縮小狀態空間。
 
 `verify.sh` 使用 `genmc/genmc` 容器，執行 `genmc -rc11 --disable-estimation -- -std=c11 -O0 c/genmc_mpsc.c`。GenMC v0.20.0（LLVM 19.1.7）結果：6 個完整執行，70 個 blocked executions，無錯誤。blocked 是 spin-loop 失敗路徑被切斷，不是未檢查的通過。
 

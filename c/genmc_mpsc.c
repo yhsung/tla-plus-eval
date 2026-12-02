@@ -1,7 +1,7 @@
 /*
  * Bounded C11 harness for GenMC under RC11.
  * The implementation is included directly so GenMC sees one LLVM module.
- * Producer symmetry lets GenMC merge equivalent producer schedules.
+ * Consumer state is thread-local to shrink the state space.
  */
 #include "mpsc_log.c"
 
@@ -74,10 +74,10 @@ int main(void)
     }
 
     p1 = __VERIFIER_spawn(producer, &a1);
-    p2 = __VERIFIER_spawn_symmetric(producer, &a2, p1);
+    p2 = __VERIFIER_spawn(producer, &a2);
     c = __VERIFIER_spawn(consumer, NULL);
     __VERIFIER_join(p1);
-    __VERIFIER_join_symmetric(p2);
+    __VERIFIER_join(p2);
     __VERIFIER_join(c);
     return 0;
 }
