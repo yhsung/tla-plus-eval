@@ -1,0 +1,59 @@
+# MPSC 無鎖日誌緩衝區：C11、Rust 與 TLA+
+
+以同一個 MPSC 固定容量 ring 協定，對照三個層次：TLA+ 模型、C11 實作、Rust 實作。`bash verify.sh` 會重跑所有檢查。
+
+## 契約
+
+- 兩個 producer、一名 consumer；ring 有 2 個槽位。
+- 每筆記錄是 `(uint64_t a, uint64_t b)`；0 也是合法值。
+- Producer 以 CAS 取得單調票號 `t`，槽位是 `t % 2`。每個槽位有 atomic 世代 `seq`：空閒世代等於 `t`，寫完後發布為 `t+1`，consumer 讀完歸還為 `t+2`。
+- Consumer 只看 `head`，且只在 `seq[head % 2] = head+1` 時讀取。沒有 mutex，也沒有 producer 之間的全域鎖。
+- 失敗的 `try_write` 表示 Retry，而不是確定已滿；呼叫端可稍後重試同一筆。失敗的 `try_read` 表示「隊首尚不可讀」，不代表沒有 producer 完成寫入。
+- 這是依預約順序交付的共享 ring，不是可跳過停滯 producer 的設計，也不是嚴格 lock-free。
+
+## 關鍵交錯
+
+P1 取得票 0 後暫停；P2 取得票 1、寫完並發布。此時：
+
+```text
+head = 0, tail = 2, seq[0] = 0, seq[1] = 2
+```
+
+正確的 consumer 不會讀 slot 0，因為 `seq[0] != head+1`。即使 `head < tail`，也不能把「已預約」當成「可讀」。P1 發布後 `seq[0] = 1`，consumer 依序讀出票 0、票 1；票 2 只有在票 0 被 consumer 歸還後才能重用槽位 0。
+
+故障模型 `MPSCLog-Broken.cfg` 只把可讀條件換成 `head < tail`。TLC 會找到 FIFO 反例：consumer 在 P1 還沒寫完時讀到 `(0,0)`，而 `accepted[1]` 是 1。
+
+## 模型與檢查
+
+|檔案|內容|
+|---|---|
+|`MPSCLog.tla`|協定、五個 safety invariant、`EventuallyDrained`|
+|`MPSCLog.cfg`|正例：`FairSpec`，完整安全與 liveness 檢查|
+|`MPSCLog-Broken.cfg`|負例：`UnsafeRead = TRUE`，只檢查 FIFO|
+|`MPSCReplay.tla`|固定 41 步的可重播交錯，印出九個快照|
+
+正確模型以 TLC 2.19 完整搜尋 1,777 個不同狀態，無錯誤、無死鎖、liveness 通過。故障模型在 87 個不同狀態時抓到 `FIFO` 違反。TLC 的公平性寫在 `FairSpec` 內，逐 producer 與 consumer 各用 `WF_vars`；`SPECIFICATION` 只選規格，不在 `.cfg` 寫 `FAIRNESS`。
+
+模型把 load、check、CAS、兩次 payload 寫入、publish，以及 consumer 的 poll、兩次讀取、release 拆成獨立 action。load 只在 `seq[Slot(tail)] = tail` 時取票，因此滿佇列時 producer 不會陷入 load/check 的無進度重試。CAS 成功是取得槽位所有權的唯一依據。
+
+## C11 與 Rust 的對應
+
+|模型|C11|Rust|
+|---|---|---|
+|Load / Check|`atomic_load_explicit`，tail 用 relaxed，seq 用 acquire|`AtomicU64::load`，tail 用 `Relaxed`，seq 用 `Acquire`|
+|CAS|`atomic_compare_exchange_strong_explicit`|`compare_exchange`|
+|寫入 / Publish|一般 payload 寫入，`seq` 用 release store|`UnsafeCell` 內的 payload 寫入，`seq.store(..., Release)`|
+|Poll / Read / Release|acquire-load ready，複製兩欄，release-store `head+2`|`load(Acquire)`、複製兩欄、`store(head+2, Release)`|
+
+- C11：`c/mpsc_log.h`、`c/mpsc_log.c`、`c/test_mpsc.c`。以 pthread 執行兩名 producer 與一名 consumer。
+- Rust：`rust/src/lib.rs`、`rust/Cargo.toml`。`Sender` 可 clone/copy；`Receiver` 持有 `&mut head`。`unsafe impl Sync` 只套在私有 `Slot`，不借出 payload reference。
+
+兩份程式都禁止票號溢位：讀到 `t >= UINT64_MAX - 2 + 1` 就回 `Exhausted`，不做 CAS；最後一張可成功預約的票是 `UINT64_MAX-2`。兩份原生測試涵蓋空讀、滿佇列重試、相異欄位 `(0,42)`、64 位元邊界，以及每人 256 筆的真執行緒 round-trip。
+
+## 回放與限制
+
+`MPSCReplay.tla` 的九個快照是模型在固定步數的可觀測狀態。C 與 Rust 測試各自重現同一交錯，並印出 `(步號, head, tail, seq[0], seq[1], 最近讀值.a, 最近讀值.b)`。`verify.sh` 要求三份 trace 完全相等。
+
+這些是有限模型與有限測試的證據，不是證明所有 C/C++ 弱記憶體行為、編譯器轉換、硬體 atomics 寬度或任意排程都沒有 bug。ThreadSanitizer 只觀察該次執行觸及的交錯。死亡 producer 會阻塞隊首；此設計不提供跨 producer 的跳過機制。
+
+參考：[C11 N1570 §5.1.2.4、§7.17](https://www.open-std.org/jtc1/sc22/wg14/www/docs/n1570.pdf)、[Rust atomic Ordering](https://doc.rust-lang.org/std/sync/atomic/enum.Ordering.html)、[TLC CLI](https://github.com/tlaplus/tlaplus/blob/master/general/docs/current-tools.md)。
