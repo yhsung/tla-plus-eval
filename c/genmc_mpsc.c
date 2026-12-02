@@ -40,6 +40,7 @@ static void *consumer(void *unused)
     (void)unused;
     uint64_t got[TOTAL_RECORDS];
     int n = 0;
+    uint64_t next[3] = {0, 1, 1};
 
     while (n < TOTAL_RECORDS) {
         mpsc_record record;
@@ -51,6 +52,8 @@ static void *consumer(void *unused)
         uint64_t ordinal = record.a & 0xffffffffu;
         assert(id == 1 || id == 2);
         assert(ordinal >= 1 && ordinal <= RECORDS_PER_PRODUCER);
+        assert(ordinal == next[id]);
+        next[id]++;
         for (int i = 0; i < n; i++) {
             assert((got[i] >> 32) != id || (got[i] & 0xffffffffu) != ordinal);
         }

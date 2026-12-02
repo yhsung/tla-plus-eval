@@ -38,9 +38,9 @@ head = 0, tail = 2, seq[0] = 0, seq[1] = 2
 
 ## C11 的 GenMC RC11 檢查
 
-`c/genmc_mpsc.c` 是兩名 producer、一名 consumer 的有限工作量 harness。每人寫兩筆；consumer 只從共用 ring 讀取，並在執行緒內檢查欄位互補、ID 合法且無重複。harness 直接引入 `mpsc_log.c`，跳過平台 lock-free 探測。兩名 producer 的 ID 不同，因此不符合 GenMC symmetry reduction 的「完全相同參數」條件；harness 不使用 `__VERIFIER_spawn_symmetric()`。consumer 狀態放在執行緒區域，以縮小狀態空間。
+`c/genmc_mpsc.c` 是兩名 producer、一名 consumer 的有限工作量 harness。每人寫兩筆；consumer 只從共用 ring 讀取，並在執行緒內檢查欄位互補、ID 合法且無重複，以及同一 producer 的 ordinal 嚴格遞增（`next[id]`／`assert(ordinal == next[id]++)`）。harness 直接引入 `mpsc_log.c`，跳過平台 lock-free 探測。兩名 producer 的 ID 不同，因此不符合 GenMC symmetry reduction 的「完全相同參數」條件；harness 不使用 `__VERIFIER_spawn_symmetric()`。consumer 狀態放在執行緒區域，以縮小狀態空間。
 
-`verify.sh` 使用 `genmc/genmc` 容器，執行 `genmc -rc11 --disable-estimation -- -std=c11 -O0 c/genmc_mpsc.c`。GenMC v0.20.0（LLVM 19.1.7）結果：6 個完整執行，70 個 blocked executions，無錯誤。blocked 是 spin-loop 失敗路徑被切斷，不是未檢查的通過。
+`verify.sh` 使用 `genmc/genmc` 容器，執行 `genmc -rc11 --disable-estimation -- -std=c11 -O0 c/genmc_mpsc.c`。GenMC v0.20.0（LLVM 19.1.7）結果：6 個完整執行，70 個 blocked executions，無錯誤。blocked 是 spin-loop 失敗路徑被切斷，不是未檢查的通過。把 producer 改成倒序送出時，同一條 FIFO assertion 會被觸發；因此這份 RC11 結果支持 per-producer FIFO，而不只是值域與唯一性。
 
 `c/genmc_mp_bad.c` 是工具敏感度對照：把 message-passing 的 `ready` store 改成 relaxed，GenMC 回報 `Non-atomic race`。它不是日誌緩衝區的故障版；目的是確認這套檢查能抓到 release/acquire 被破壞的情況。容器是必要的，因為本機 LLVM 23 不在 GenMC 0.20 支援的 19–22 範圍。
 
