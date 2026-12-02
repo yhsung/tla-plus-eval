@@ -124,3 +124,7 @@ diff -u .tlc/replay.trace .tlc/rust.trace
 ```
 
 若 Rust 的 sanitizing runtime 無法載入，先以 `DYLD_LIBRARY_PATH="$(rustc --print target-libdir)${DYLD_LIBRARY_PATH:+:$DYLD_LIBRARY_PATH}"` 啟動該二進位檔。若主機確實不支援某 sanitizer，仍執行未加 sanitizer 的該語言測試與 trace 比對，將缺口明示為未通過該驗收，不得以普通測試代稱 race 檢測。出現 race 報告時不得忽略、過濾或判為成功。最後分別報告 C 和 Rust 的驗證結果，不把任何一份的通過推論到另一份。
+
+## 最新驗證狀態（2026-12-02）
+
+`bash verify.sh` 在兩個目錄皆完整通過：TLC 正例完整搜尋 1,777 個不同狀態，故障模型抓到 FIFO 違反；C11 與 Rust 在 ThreadSanitizer 下通過，TLC/C/Rust 的九個回放快照相等。Rust 初版曾把 `head` 複製進 `Receiver`，造成跨 `split()` 遺失未讀游標；已依本計畫改為 `Receiver { head: &mut u64 }`，加入 `split_keeps_unread_record` 回歸測試（先觀察到失敗，再修復），並把驗證腳本改成不綁死測試數量。目前 Rust 共 7 項測試皆通過。

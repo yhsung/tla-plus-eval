@@ -92,12 +92,12 @@ impl Sender<'_> {
 
 pub struct Receiver<'a> {
     shared: &'a Shared,
-    head: u64,
+    head: &'a mut u64,
 }
 
 impl Receiver<'_> {
     pub fn try_read(&mut self) -> Option<Record> {
-        let head = self.head;
+        let head = *self.head;
         if head > u64::MAX - CAPACITY {
             return None;
         }
@@ -109,7 +109,7 @@ impl Receiver<'_> {
         // the complete record; no writer owns this ticket until our release.
         let record = unsafe { *slot.record.get() };
         slot.seq.store(head + CAPACITY, Ordering::Release);
-        self.head = head + 1;
+        *self.head = head + 1;
         Some(record)
     }
 }
@@ -128,14 +128,13 @@ impl LogBuffer {
     }
 
     pub fn split(&mut self) -> (Sender<'_>, Receiver<'_>) {
-        let head = self.head;
         (
             Sender {
                 shared: &self.shared,
             },
             Receiver {
                 shared: &self.shared,
-                head,
+                head: &mut self.head,
             },
         )
     }
@@ -156,7 +155,7 @@ mod tests {
         format!(
             "<<{},{},{},{},{},{},{}>>",
             n,
-            receiver.head,
+            *receiver.head,
             shared.tail.load(Ordering::Relaxed),
             shared.slots[0].seq.load(Ordering::Relaxed),
             shared.slots[1].seq.load(Ordering::Relaxed),
@@ -249,6 +248,23 @@ mod tests {
             let (sender, mut receiver) = log.split();
             send(&sender, 1, 2);
             read(&mut receiver, 1, 2);
+        }
+        let (_, mut receiver) = log.split();
+        assert_eq!(receiver.try_read(), None);
+    }
+
+    #[test]
+    fn split_keeps_unread_record() {
+        let mut log = LogBuffer::new();
+        {
+            let (sender, mut receiver) = log.split();
+            send(&sender, 1, 2);
+            send(&sender, 3, 4);
+            read(&mut receiver, 1, 2);
+        }
+        {
+            let (_, mut receiver) = log.split();
+            read(&mut receiver, 3, 4);
         }
         let (_, mut receiver) = log.split();
         assert_eq!(receiver.try_read(), None);

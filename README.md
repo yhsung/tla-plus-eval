@@ -48,7 +48,7 @@ head = 0, tail = 2, seq[0] = 0, seq[1] = 2
 - C11：`c/mpsc_log.h`、`c/mpsc_log.c`、`c/test_mpsc.c`。以 pthread 執行兩名 producer 與一名 consumer。
 - Rust：`rust/src/lib.rs`、`rust/Cargo.toml`。`Sender` 可 clone/copy；`Receiver` 持有 `&mut head`。`unsafe impl Sync` 只套在私有 `Slot`，不借出 payload reference。
 
-兩份程式都禁止票號溢位：讀到 `t >= UINT64_MAX - 2 + 1` 就回 `Exhausted`，不做 CAS；最後一張可成功預約的票是 `UINT64_MAX-2`。兩份原生測試涵蓋空讀、滿佇列重試、相異欄位 `(0,42)`、64 位元邊界，以及每人 256 筆的真執行緒 round-trip。
+兩份程式都禁止票號溢位：讀到 `t >= UINT64_MAX - 2 + 1` 就回 `Exhausted`，不做 CAS；最後一張可成功預約的票是 `UINT64_MAX-2`。兩份原生測試涵蓋空讀、滿佇列重試、相異欄位 `(0,42)`、64 位元邊界，以及每人 256 筆的真執行緒 round-trip。Rust 另有 `split_keeps_unread_record`：寫兩筆、讀一筆、drop handles 後重新 `split()`，仍可讀到第二筆；這條測試在修復前會失敗。
 
 ## 回放與限制
 

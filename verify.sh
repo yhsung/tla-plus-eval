@@ -54,7 +54,7 @@ else
   install_name_tool -add_rpath "$(dirname "$TCSA")" .tlc/rust-test
 fi
 perl -e 'alarm 20; exec @ARGV or die $!' .tlc/rust-test --nocapture --test-threads=1 > .tlc/rust.log
-grep -q 'test result: ok. 6 passed; 0 failed' .tlc/rust.log
+grep -qE 'test result: ok\. [0-9]+ passed; 0 failed' .tlc/rust.log
 
 echo '== Trace equality =='
 for name in replay c rust; do
