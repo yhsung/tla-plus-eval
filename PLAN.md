@@ -1,5 +1,11 @@
 # C11 與 Rust 的 MPSC 日誌緩衝區：以 TLA+ 檢查協定並分別驗證實作
 
+## 全域追溯矩陣
+
+| ID | 報告 | 計畫 | 狀態 | 決策與驗證 |
+|---|---|---|---|---|
+| 001 | [001-tla-plus-workflow.html](reports/001-tla-plus-workflow.html) | 無 | 狀態 1：調研與決策參考 | 純視覺流程說明，不需要獨立計畫。`flow [LR]` 已渲染為實際 SVG：23 個 `rect` 節點、14 條 `path` 連線、25 個 `text` 節點；`data-lang="flow"` 為 0，STE 0 warnings。 |
+
 ## 目標與現況
 
 從空目錄建立兩份原生實作：C11 與 Rust 各自實作 MPSC 日誌 ring，不使用 FFI。交付可執行的 TLA+ 模型、錯誤反例，以及兩份程式各自對模型的 trace 比對與真執行緒測試。有限模型、單條實作 trace 和動態 race detector 是三種不同證據；不承諾無條件「零 bug」。
