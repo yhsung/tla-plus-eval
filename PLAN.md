@@ -6,6 +6,7 @@
 |---|---|---|---|---|
 | 001 | [001-tla-plus-workflow.html](reports/001-tla-plus-workflow.html) | 無 | 狀態 1：調研與決策參考 | 純視覺流程說明，不需要獨立計畫。`flow [LR]` 已渲染為實際 SVG：23 個 `rect` 節點、14 條 `path` 連線、25 個 `text` 節點；`data-lang="flow"` 為 0，STE 0 warnings。 |
 | 002 | [002-automotive-mpmc-invariants.html](reports/002-automotive-mpmc-invariants.html) | 無 | 狀態 1：調研與決策參考 | MPMC 在 ISO 26262 脈絡下的 invariant 清單。區分 dequeue reservation 與 completion/reclamation；`Done` 要求 producer 完成、`head=tail` 且 consumer in-flight 為空；free 標記只能在兩欄複製完成後更新。`EventuallyDrained` 列為有公平性假設的 liveness。FIFO 定義在 successful head CAS 的線性化歷史，不以 consumer 回傳順序判定；結果用 ticket→payload 映射驗證。序列化 commit 只在 sink 要求全域有序時加入，並揭露隊首阻塞代價。渲染 STE 0 warnings，舊的完成順序等價 FIFO 字句計數為 0。 |
+| 003 | [003-ffi-mpmc-vs-spsc.html](reports/003-ffi-mpmc-vs-spsc.html) | 無 | 狀態 1：調研與決策參考 | 回答 ISO 26262 FFI 是否強迫 SPSC。結論：不強迫；FFI 是干擾控制要求，不是併發拓樸限制。報告列出 MPMC 可接受條件、SPSC 或分割通道的時機、FFI 舉證清單。`flow [LR]` 已渲染為實際 SVG：12 個 `rect`、10 條 `path`、15 個 `text`；`data-lang="flow"` 為 0，STE 0 warnings。 |
 
 ## 目標與現況
 
