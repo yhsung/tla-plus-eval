@@ -5,7 +5,7 @@
 | ID | 報告 | 計畫 | 狀態 | 決策與驗證 |
 |---|---|---|---|---|
 | 001 | [001-tla-plus-workflow.html](reports/001-tla-plus-workflow.html) | 無 | 狀態 1：調研與決策參考 | 純視覺流程說明，不需要獨立計畫。`flow [LR]` 已渲染為實際 SVG：23 個 `rect` 節點、14 條 `path` 連線、25 個 `text` 節點；`data-lang="flow"` 為 0，STE 0 warnings。 |
-| 002 | [002-automotive-mpmc-invariants.html](reports/002-automotive-mpmc-invariants.html) | 無 | 狀態 1：調研與決策參考 | MPMC 在 ISO 26262 脈絡下的 invariant 清單。已修正 `FIFO` 的主張：前綴完整性只防錯值、重複與已交付部分亂序；完整交付進度由 `EventuallyDrained` 加 `Done` 的 `head=tail` 在公平性下保證。渲染 STE 0 warnings，舊的「FIFO 單獨防遺失」字句計數為 0。 |
+| 002 | [002-automotive-mpmc-invariants.html](reports/002-automotive-mpmc-invariants.html) | 無 | 狀態 1：調研與決策參考 | MPMC 在 ISO 26262 脈絡下的 invariant 清單。已修正 MPSC 排空概念的直接搬用：區分 dequeue reservation 與 completion/reclamation；`Done` 要求 producer 完成、`head=tail` 且 consumer in-flight 集合為空；free 標記只能在兩欄複製完成後更新。`EventuallyDrained` 列為有公平性假設的 liveness。渲染 STE 0 warnings，舊的 `head=tail` 直接等價排空字句計數為 0。 |
 
 ## 目標與現況
 
