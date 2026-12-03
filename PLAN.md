@@ -137,4 +137,4 @@ diff -u .tlc/replay.trace .tlc/rust.trace
 
 新增 AArch64 正式模型的 litmus 檢查。`aarch64/` 內四個測試覆蓋 producer 發布與 slot 歸還兩條 `STLR`/`LDAR` 交接；兩條正確路徑的危險結果皆為 `Never 0 3`，兩條 relaxed 對照皆為 `Sometimes 1 3`。`tools/herd7.Dockerfile` 固定 herdtools7 7.58，`verify.sh` 在映像不存在時自動建置。此檢查不包含實機 `litmus7`、完整 ring 或 CAS 領票。
 
-MIPS litmus 檢查改以 `mips-tso.cat` 執行。`mips/` 的四個測試仍用 `SYNC` 建立排序，不用 LL/SC；此模型以 `po \ (W*R)` 與 `sync` 作為 preserved program order，檢查名為 `tso`。四個危險結果皆為 `Never 0 3`，因此 TSO-like MIPS 無法區分 `SYNC` 是否必要；敏感度由 AArch64 relaxed 對照與 GenMC 負面對照支持。檔案中殘留的 `choosing pso at the moment` 註解不影響有效的 `tso` 檢查，但報告仍須標註 TSO-like 核心假設。
+MIPS litmus 檢查改以 `mips-tso.cat` 執行。`mips/` 的四個測試仍用 `SYNC` 建立排序，不用 LL/SC；此模型以 `po \ (W*R)` 與 `sync` 作為 preserved program order，檢查名為 `tso`。四個危險結果皆為 `Never 0 3`，原因不是排除 W→R；`ppo` 明確移除 W→R，Store Buffering 仍可發生。發布 MP 被禁止是因為 W→W 與 R→R 保留；slot 歸還的 LB 形狀被禁止是因為 R→W 保留。因此 TSO-like MIPS 無法區分 `SYNC` 是否必要；敏感度由 AArch64 relaxed 對照與 GenMC 負面對照支持。檔案中殘留的 `choosing pso at the moment` 註解不影響有效的 `tso` 檢查，但報告仍須標註 TSO-like 核心假設。

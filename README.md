@@ -58,7 +58,7 @@ head = 0, tail = 2, seq[0] = 0, seq[1] = 2
 
 `verify.sh` 現在使用 `mips-tso.cat`。此模型把 `po \ (W*R)` 與 `sync` 作為 preserved program order，檢查名為 `tso`；檔案中殘留的 `choosing pso at the moment` 註解不是有效模型結論。結果僅適用 TSO-like MIPS 核心，不是所有 MIPS 核心的通用模型；若目標核心不同，需改用對應 cat 模型重跑。
 
-在 `mips-tso.cat` 下，四個測試的危險結果都是 `Never 0 3`：發布交接有無 `SYNC` 都是 `Never 0 3`，slot 歸還交接也是 `Never 0 3`。TSO 已排除 store→load 與 load-buffering 的危險形狀，因此這組 MIPS 結果不能用來證明 `SYNC` 的必要；敏感度仍由 AArch64 relaxed 對照與 GenMC 負面對照支持。
+在 `mips-tso.cat` 下，四個測試的危險結果都是 `Never 0 3`。原因不是排除 store→load：`ppo = (po \ (W*R)) | sync` 明確把 W→R 從 preserved order 移除，Store Buffering 仍可發生。發布 MP 被禁止是因為 W→W 與 R→R 仍被保留；slot 歸還的 LB 形狀被禁止是因為 R→W 仍被保留。因此這組 MIPS 結果不能證明 `SYNC` 必要；敏感度仍由 AArch64 relaxed 對照與 GenMC 負面對照支持。
 
 ## C11 與 Rust 的對應
 
