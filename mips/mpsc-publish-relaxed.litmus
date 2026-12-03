@@ -1,0 +1,16 @@
+MIPS MPSC-Publish-Relaxed
+{
+[seq]=0; [payload]=0; [P1_seqval]=0; [P1_data]=0;
+uint64_t %P0_payload=payload;
+uint64_t %P0_seq=seq;
+uint64_t %P1_seq=seq;
+uint64_t %P1_payload=payload;
+uint64_t %P1_seqval=P1_seqval;
+uint64_t %P1_data=P1_data;
+}
+ P0                    | P1                    ;
+ li $3,42              | lw $2,0(%P1_seq)     ;
+ sw $3,0(%P0_payload)  | sw $2,0(%P1_seqval)  ;
+ li $4,1               | lw $5,0(%P1_payload) ;
+ sw $4,0(%P0_seq)      | sw $5,0(%P1_data)    ;
+exists (P1_seqval=1 /\ P1_data=0)

@@ -136,3 +136,5 @@ diff -u .tlc/replay.trace .tlc/rust.trace
 再次覆核發現 RC11 harness 只檢查值域與唯一性，無法排除同一 producer 兩筆倒序交付。已把原生測試的 `next[id]` 與 `ordinal == next[id]++` 搬進 GenMC consumer；正例仍為 6 個完整執行、70 個 blocked、無錯誤。倒序送出的暫時 variant 會觸發同一條 FIFO assertion，確認新檢查有效；該 variant 已刪除，不列為交付物。
 
 新增 AArch64 正式模型的 litmus 檢查。`aarch64/` 內四個測試覆蓋 producer 發布與 slot 歸還兩條 `STLR`/`LDAR` 交接；兩條正確路徑的危險結果皆為 `Never 0 3`，兩條 relaxed 對照皆為 `Sometimes 1 3`。`tools/herd7.Dockerfile` 固定 herdtools7 7.58，`verify.sh` 在映像不存在時自動建置。此檢查不包含實機 `litmus7`、完整 ring 或 CAS 領票。
+
+新增 MIPS litmus 檢查。`mips/` 的四個測試用 `SYNC` 建立排序，不用 LL/SC；`verify.sh` 以 `mips.cat` 執行。結果明確標註為 PSO-style 模型：發布交接 `SYNC` 為 `Never 0 3`、無 `SYNC` 為 `Sometimes 1 3`；slot 歸還交接有無 `SYNC` 皆為 `Never 0 3`，因為 PSO 已禁止該 load-buffering 形狀。`mips.cat` 自述 `choosing pso at the moment`，不是所有 MIPS 核心的通用模型；若目標核心不同，需改用對應 cat 模型重跑。

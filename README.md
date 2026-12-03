@@ -52,6 +52,14 @@ head = 0, tail = 2, seq[0] = 0, seq[1] = 2
 
 這是 AArch64 正式模型的檢查，不是在 Apple Silicon 上執行 `litmus7` 的實機統計。它只驗證 payload 與世代標記的兩條 release/acquire 交接，不涵蓋完整 ring、CAS 領票或 C11/Rust 編譯器映射。
 
+## MIPS 硬體模型的 litmus 檢查
+
+`mips/` 把同樣兩條交接邊移植成 MIPS litmus。排序改用 `SYNC`，不是 LL/SC：LL/SC 只保證 RMW 原子性，不建立 payload 與世代標記的 release/acquire 排序。herdtools7 7.58 的 `mipsfences.cat` 也只從 `SYNC` 建立 fence relation。
+
+`verify.sh` 使用 `mips.cat`，結果為 PSO-style 模型下的結果，不是所有 MIPS 核心的通用正式模型。檔案 `mips.cat` 明寫 `choosing pso at the moment`，檢查名為 `pso`；套用時必須標註模型假設與目標核心。若目標核心是 TSO-like MIPS，需改用 `mips-tso.cat` 並重新驗證。
+
+Producer 發布：有 `SYNC` 時危險結果 `(seq=1, payload=0)` 為 `Never 0 3`；拿掉 `SYNC` 則為 `Sometimes 1 3`，確認檢查敏感。Slot 歸還：有 `SYNC` 時危險結果 `(consumer read=7, producer saw seq=2)` 為 `Never 0 3`；無 `SYNC` 版本同樣是 `Never 0 3`。這是 PSO 已禁止 load-buffering 形狀，不能據此宣稱 `SYNC` 在該模型下對第二條邊必要。
+
 ## C11 與 Rust 的對應
 
 |模型|C11|Rust|

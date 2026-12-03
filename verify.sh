@@ -23,6 +23,8 @@ HERD_CAT="${HERD_CAT:-/home/opam/.opam/5.2/share/herdtools7/herd/aarch64.cat}"
 docker image inspect "$HERD_IMAGE" >/dev/null 2>&1 || \
   docker build -t "$HERD_IMAGE" -f tools/herd7.Dockerfile tools
 herd7() { docker run --rm -v "$PWD":/work -w /work "$HERD_IMAGE" herd7 -cat "$HERD_CAT" "$@"; }
+HERD_MIPS_CAT="${HERD_MIPS_CAT:-/home/opam/.opam/5.2/share/herdtools7/herd/mips.cat}"
+herd7_mips() { docker run --rm -v "$PWD":/work -w /work "$HERD_IMAGE" herd7 -cat "$HERD_MIPS_CAT" "$@"; }
 
 echo '== TLA+ safety and liveness =='
 tlc -metadir .tlc/good -config MPSCLog.cfg MPSCLog > .tlc/good.log
@@ -58,6 +60,16 @@ herd7 aarch64/mpsc-reuse-stlr-ldar.litmus > .tlc/herd-reuse-stlr-ldar.log
 grep -q 'Observation MPSC-Reuse-STLR-LDAR Never' .tlc/herd-reuse-stlr-ldar.log
 herd7 aarch64/mpsc-reuse-relaxed.litmus > .tlc/herd-reuse-relaxed.log
 grep -q 'Observation MPSC-Reuse-Relaxed Sometimes' .tlc/herd-reuse-relaxed.log
+
+echo '== MIPS herd7 litmus (mips.cat, PSO-style) =='
+herd7_mips mips/mpsc-publish-sync.litmus > .tlc/herd-mips-publish-sync.log
+grep -q 'Observation MPSC-Publish-SYNC Never' .tlc/herd-mips-publish-sync.log
+herd7_mips mips/mpsc-publish-relaxed.litmus > .tlc/herd-mips-publish-relaxed.log
+grep -q 'Observation MPSC-Publish-Relaxed Sometimes' .tlc/herd-mips-publish-relaxed.log
+herd7_mips mips/mpsc-reuse-sync.litmus > .tlc/herd-mips-reuse-sync.log
+grep -q 'Observation MPSC-Reuse-SYNC Never' .tlc/herd-mips-reuse-sync.log
+herd7_mips mips/mpsc-reuse-no-sync.litmus > .tlc/herd-mips-reuse-no-sync.log
+grep -q 'Observation MPSC-Reuse-NoSYNC Never' .tlc/herd-mips-reuse-no-sync.log
 
 echo '== C11 ThreadSanitizer tests =='
 cc -std=c11 -Wall -Wextra -Werror -g -O1 -fsanitize=thread -pthread \

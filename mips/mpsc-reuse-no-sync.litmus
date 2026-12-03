@@ -1,0 +1,17 @@
+MIPS MPSC-Reuse-NoSYNC
+{
+[seq]=0; [payload]=0; [P0_data]=0; [P1_seqval]=0;
+uint64_t %P0_payload=payload;
+uint64_t %P0_seq=seq;
+uint64_t %P0_data=P0_data;
+uint64_t %P1_seq=seq;
+uint64_t %P1_payload=payload;
+uint64_t %P1_seqval=P1_seqval;
+}
+ P0                    | P1                    ;
+ lw $2,0(%P0_payload)  | lw $4,0(%P1_seq)     ;
+ sw $2,0(%P0_data)     | sw $4,0(%P1_seqval)  ;
+ li $3,2               | li $5,7              ;
+ sw $3,0(%P0_seq)      | sw $5,0(%P1_payload) ;
+
+exists (P0_data=7 /\ P1_seqval=2)
