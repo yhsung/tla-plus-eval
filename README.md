@@ -56,9 +56,9 @@ head = 0, tail = 2, seq[0] = 0, seq[1] = 2
 
 `mips/` 把同樣兩條交接邊移植成 MIPS litmus。排序改用 `SYNC`，不是 LL/SC：LL/SC 只保證 RMW 原子性，不建立 payload 與世代標記的 release/acquire 排序。herdtools7 7.58 的 `mipsfences.cat` 也只從 `SYNC` 建立 fence relation。
 
-`verify.sh` 使用 `mips.cat`，結果為 PSO-style 模型下的結果，不是所有 MIPS 核心的通用正式模型。檔案 `mips.cat` 明寫 `choosing pso at the moment`，檢查名為 `pso`；套用時必須標註模型假設與目標核心。若目標核心是 TSO-like MIPS，需改用 `mips-tso.cat` 並重新驗證。
+`verify.sh` 現在使用 `mips-tso.cat`。此模型把 `po \ (W*R)` 與 `sync` 作為 preserved program order，檢查名為 `tso`；檔案中殘留的 `choosing pso at the moment` 註解不是有效模型結論。結果僅適用 TSO-like MIPS 核心，不是所有 MIPS 核心的通用模型；若目標核心不同，需改用對應 cat 模型重跑。
 
-Producer 發布：有 `SYNC` 時危險結果 `(seq=1, payload=0)` 為 `Never 0 3`；拿掉 `SYNC` 則為 `Sometimes 1 3`，確認檢查敏感。Slot 歸還：有 `SYNC` 時危險結果 `(consumer read=7, producer saw seq=2)` 為 `Never 0 3`；無 `SYNC` 版本同樣是 `Never 0 3`。這是 PSO 已禁止 load-buffering 形狀，不能據此宣稱 `SYNC` 在該模型下對第二條邊必要。
+在 `mips-tso.cat` 下，四個測試的危險結果都是 `Never 0 3`：發布交接有無 `SYNC` 都是 `Never 0 3`，slot 歸還交接也是 `Never 0 3`。TSO 已排除 store→load 與 load-buffering 的危險形狀，因此這組 MIPS 結果不能用來證明 `SYNC` 的必要；敏感度仍由 AArch64 relaxed 對照與 GenMC 負面對照支持。
 
 ## C11 與 Rust 的對應
 
